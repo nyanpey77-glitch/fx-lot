@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FXロット計算" />
+  <meta name="theme-color" content="#080d17" />
+  <link id="appTouchIcon" rel="apple-touch-icon" />
+  <link id="appFavicon" rel="icon" type="image/png" />
+  <title>FXロット自動逆算ツール | 親波フィボナッチ対応</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#080d17',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #080d17;
+      <!-- Lot Unit Switcher (10万通貨 vs 1万通貨) & Home Screen Guide -->
+      <div class="flex items-center gap-1.5">
+        <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+          <button type="button" id="btnUnit100k" onclick="setLotUnit(100000)" class="px-2 py-1.5 rounded-lg text-slate-400 hover:text-white transition">
+            10万通貨
+          </button>
+          <button type="button" id="btnUnit10k" onclick="setLotUnit(10000)" class="px-2 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-bold transition">
+            1万通貨
+          </button>
+        </div>
+        <button type="button" onclick="toggleHomeGuideModal(true)" title="スマホのホーム画面にアプリとして追加" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-sky-400 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Home Screen App Installation Guide Modal -->
+  <div id="homeGuideModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs">📱</span>
+          スマホのホーム画面にアプリ化する方法
+        </h3>
+        <button type="button" onclick="toggleHomeGuideModal(false)" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
+          <div class="font-bold text-sky-400">1. URLで開く（GitHub Pages 等）</div>
+          <p>このHTMLファイルをGitHubリポジトリ（例：<code class="text-slate-200">fx-auto</code>）に置き、GitHub Pagesを有効にすると専用URLが発行されます。</p>
+        </div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
+          <div class="font-bold text-emerald-400">2. iPhone（Safari）の場合</div>
+          <p>Safariでページを開き、画面下の<strong>「共有ボタン（□に↑）」</strong> → <strong>「ホーム画面に追加」</strong>をタップするとアプリアイコンが作成されます。</p>
+        </div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
+          <div class="font-bold text-amber-400">3. Android（Chrome）の場合</div>
+          <p>Chromeでページを開き、右上の<strong>「︙（メニュー）」</strong> → <strong>「ホーム画面に追加」</strong>（または「アプリをインストール」）をタップします。</p>
+        </div>
+      </div>
+      <button type="button" onclick="toggleHomeGuideModal(false)" class="w-full h-11 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition">
+        閉じる
+      </button>
+    </div>
+  </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">FXロット自動逆算ツール</h1>
+          <p class="text-[11px] text-slate-400">親波フィボナッチ / 10通貨ペア対応</p>
+        </div>
+      </div>
+
+      <!-- Lot Unit Switcher (10万通貨 vs 1万通貨) -->
+      <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+        <button type="button" id="btnUnit100k" onclick="setLotUnit(100000)" class="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition">
+          10万通貨
+        </button>
+        <button type="button" id="btnUnit10k" onclick="setLotUnit(10000)" class="px-2.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-bold transition">
+          1万通貨
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Toast / Notification Banner -->
+    <div id="toastBanner" class="hidden rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2 transition-all">
+      <span id="toastText"></span>
+      <button type="button" onclick="hideToast()" class="text-xs opacity-75 hover:opacity-100 px-2 py-1 shrink-0">閉じる</button>
+    </div>
+
+    <!-- STEP 1: CHART IMAGE AUTO-READ & QUICK TEXT PASTE -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-bold">1</span>
+          チャート画像 / テキストから自動入力
+        </h2>
+        <button type="button" onclick="togglePasteBox()" class="text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+          テキスト貼り付け
+        </button>
+      </div>
+
+      <!-- Non-Blocking Image Upload Dropzone -->
+      <div class="relative">
+        <label for="chartFileInput" class="flex flex-col items-center justify-center w-full min-h-[84px] px-4 py-3 rounded-xl border-2 border-dashed border-slate-700 hover:border-sky-500/70 bg-slate-950/60 cursor-pointer transition active:bg-slate-900">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+              </svg>
+            </div>
+            <div class="text-left">
+              <p class="text-sm font-semibold text-white">チャート画像を選択して数値読み取り</p>
+              <p class="text-xs text-slate-400">スマホのスクショ / MT4・MT5チャート対応（軽量自動リサイズ）</p>
+            </div>
+          </div>
+        </label>
+        <input id="chartFileInput" type="file" accept="image/*" class="hidden" onchange="handleChartImageSelect(event)" />
+      </div>
+
+      <!-- Status & Image Preview Bar -->
+      <div id="imageStatusContainer" class="hidden space-y-2.5 pt-1">
+        <div id="ocrStatusBar" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="ocrSpinner" class="w-4 h-4 border-2 border-sky-400 border-t-transparent rounded-full animate-spin-fast"></span>
+            <span id="ocrStatusText" class="font-medium text-sky-300">画像を軽量化してAI解析中...</span>
+          </div>
+          <button type="button" id="btnCancelOcr" onclick="cancelOcrProcess()" class="text-xs font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded bg-rose-500/10 shrink-0">
+            中止
+          </button>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+          <img id="chartPreviewImg" alt="選択されたチャート" class="w-full max-h-48 object-contain mx-auto" />
+          <div class="absolute bottom-2 right-2 flex gap-1.5">
+            <button type="button" onclick="retryAiExtract()" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-medium border border-slate-700 shadow">
+              再読み取り
+            </button>
+            <button type="button" onclick="clearChartImage()" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-rose-950 text-rose-300 text-xs font-medium border border-slate-700 shadow">
+              画像消去
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Text Paste Collapsible Box -->
+      <div id="quickPasteBox" class="hidden space-y-2 pt-2 border-t border-slate-800">
+        <label class="block text-xs font-medium text-slate-300">
+          インジケーター表示やメール通知のテキストを貼り付け（即座に数値反映）
+        </label>
+        <textarea id="pasteInputArea" rows="3" placeholder="例: AUDJPY Fib 0%: 107.167 / Fib 100%: 105.290 / Close: 105.712" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="fillSampleData()" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium hover:bg-slate-700">
+            サンプル値入力
+          </button>
+          <button type="button" onclick="parsePastedText()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition">
+            テキストから数値を抽出
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: CURRENCY PAIR & ACCOUNT SETTINGS -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-4">
+      <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+        <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-bold">2</span>
+        通貨ペア・資金・許容リスク設定
+      </h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="pairSelect" class="block text-xs font-medium text-slate-400 mb-1.5">通貨ペア (10ペア対応)</label>
+          <select id="pairSelect" onchange="onPairChange()" class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 px-3.5 text-base font-bold text-white focus:outline-none focus:border-sky-500">
+            <option value="AUD/JPY" selected>AUD/JPY (豪ドル/円)</option>
+            <option value="USD/JPY">USD/JPY (米ドル/円)</option>
+            <option value="EUR/JPY">EUR/JPY (ユーロ/円)</option>
+            <option value="GBP/JPY">GBP/JPY (ポンド/円)</option>
+            <option value="EUR/USD">EUR/USD (ユーロ/ドル)</option>
+            <option value="GBP/USD">GBP/USD (ポンド/ドル)</option>
+            <option value="AUD/USD">AUD/USD (豪ドル/ドル)</option>
+            <option value="EUR/GBP">EUR/GBP (ユーロ/ポンド)</option>
+            <option value="EUR/AUD">EUR/AUD (ユーロ/豪ドル)</option>
+            <option value="GBP/AUD">GBP/AUD (ポンド/豪ドル)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="balanceInput" class="block text-xs font-medium text-slate-400 mb-1.5">口座資金 (円)</label>
+          <div class="relative flex items-center">
+            <input id="balanceInput" type="text" inputmode="decimal" value="1000000" oninput="recalculate()" onchange="recalculate()" class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 pl-3.5 pr-10 text-base font-bold text-white tabular-nums focus:outline-none focus:border-sky-500" />
+            <span class="absolute right-3.5 text-xs font-bold text-slate-400">円</span>
+          </div>
+          <div class="flex gap-1.5 mt-1.5">
+            <button type="button" onclick="setBalance(300000)" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300">30万</button>
+            <button type="button" onclick="setBalance(500000)" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300">50万</button>
+            <button type="button" onclick="setBalance(1000000)" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300">100万</button>
+            <button type="button" onclick="setBalance(3000000)" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300">300万</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quote Currency to JPY Conversion Rate (Shown only for non-JPY pairs) -->
+      <div id="conversionRateBox" class="hidden rounded-xl bg-slate-950/80 border border-amber-500/30 p-3 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label id="conversionRateLabel" for="conversionRateInput" class="text-xs font-semibold text-amber-300">
+            決済通貨の円換算レート (USD/JPY)
+          </label>
+          <span class="text-[11px] text-slate-400">1pip価値の正確な円換算用</span>
+        </div>
+        <input id="conversionRateInput" type="text" inputmode="decimal" value="150.00" oninput="recalculate()" onchange="recalculate()" class="w-full h-11 rounded-lg bg-slate-900 border border-slate-700 px-3 text-base font-bold text-amber-200 tabular-nums focus:outline-none focus:border-amber-400" />
+      </div>
+
+      <!-- Risk Percentage Selector -->
+      <div class="pt-1">
+        <div class="flex items-center justify-between mb-2">
+          <label for="riskInput" class="text-xs font-medium text-slate-400">許容損失率 (%)</label>
+          <div class="flex items-center gap-1.5">
+            <input id="riskInput" type="text" inputmode="decimal" value="1.5" oninput="syncRiskFromInput()" onchange="syncRiskFromInput()" class="w-20 h-9 rounded-lg bg-slate-950 border border-slate-700 px-2 text-right text-sm font-bold text-sky-400 tabular-nums focus:outline-none focus:border-sky-500" />
+            <span class="text-xs font-bold text-slate-400">%</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 mb-2.5">
+          <button type="button" onclick="setRisk(1.0)" data-risk="1" class="risk-preset-btn h-10 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 hover:border-sky-500/50 transition">1.0%</button>
+          <button type="button" onclick="setRisk(1.5)" data-risk="1.5" class="risk-preset-btn h-10 rounded-xl bg-sky-500/20 text-sky-300 text-xs font-bold border border-sky-500 transition">1.5%</button>
+          <button type="button" onclick="setRisk(1.75)" data-risk="1.75" class="risk-preset-btn h-10 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 hover:border-sky-500/50 transition">1.75%</button>
+          <button type="button" onclick="setRisk(2.0)" data-risk="2" class="risk-preset-btn h-10 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 hover:border-sky-500/50 transition">2.0%</button>
+        </div>
+
+        <input id="riskSlider" type="range" min="0.5" max="3.0" step="0.05" value="1.5" oninput="syncRiskFromSlider()" class="w-full" />
+      </div>
+    </section>
+
+    <!-- STEP 3: PARENT WAVE FIBONACCI & ENTRY / SL PRICES -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-bold">3</span>
+          親波フィボナッチ &amp; エントリー価格
+        </h2>
+        <button type="button" onclick="resetPrices()" class="text-xs text-slate-400 hover:text-white underline">
+          価格クリア
+        </button>
+      </div>
+
+      <!-- Fib 0% & Fib 100% Inputs -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="fib0Input" class="block text-xs font-medium text-sky-400 mb-1">Fib 0% (親波ターゲット)</label>
+          <input id="fib0Input" type="text" inputmode="decimal" value="107.167" oninput="onFibChanged()" onchange="onFibChanged()" class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 px-3 text-base font-bold text-white tabular-nums focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label for="fib100Input" class="block text-xs font-medium text-rose-400 mb-1">Fib 100% (親波起点/SL基準)</label>
+          <input id="fib100Input" type="text" inputmode="decimal" value="105.290" oninput="onFibChanged()" onchange="onFibChanged()" class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 px-3 text-base font-bold text-white tabular-nums focus:outline-none focus:border-rose-500" />
+        </div>
+      </div>
+
+      <!-- Auto-Calculated Fib Retracement Quick-Fill Buttons -->
+      <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5">
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+          <span>押し目・戻り目候補 (タップでエントリー価格に反映)</span>
+          <span id="waveDirectionLabel" class="font-semibold text-slate-300">上昇親波</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="applyFibEntry(0.382)" class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-center transition active:scale-95">
+            <div class="text-[10px] text-slate-400">38.2%</div>
+            <div id="fib382Val" class="text-xs font-bold text-sky-300 tabular-nums mt-0.5">106.450</div>
+          </button>
+          <button type="button" onclick="applyFibEntry(0.50)" class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-center transition active:scale-95">
+            <div class="text-[10px] text-slate-400">50.0% (半値)</div>
+            <div id="fib500Val" class="text-xs font-bold text-sky-300 tabular-nums mt-0.5">106.229</div>
+          </button>
+          <button type="button" onclick="applyFibEntry(0.618)" class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-center transition active:scale-95">
+            <div class="text-[10px] text-slate-400">61.8%</div>
+            <div id="fib618Val" class="text-xs font-bold text-sky-300 tabular-nums mt-0.5">106.007</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Entry Price & Stop Loss Price -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="entryInput" class="text-xs font-bold text-emerald-400">エントリー価格 (手入力)</label>
+            <span id="closeTag" class="text-[10px] text-slate-400">手入力</span>
+          </div>
+          <input id="entryInput" type="text" inputmode="decimal" value="106.000" placeholder="エントリー価格を入力" oninput="onManualEntryInput()" onchange="onManualEntryInput()" class="w-full h-12 rounded-xl bg-slate-950 border border-emerald-500/40 px-3 text-base font-bold text-white tabular-nums focus:outline-none focus:border-emerald-400" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="slInput" class="text-xs font-bold text-rose-400">損切り価格 (SL)</label>
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] text-slate-400">SL余裕:</span>
+              <select id="slBufferSelect" onchange="applySlWithBuffer()" class="bg-slate-800 text-[11px] text-slate-200 rounded px-1.5 py-0.5 border border-slate-700">
+                <option value="0" selected>+0 pips</option>
+                <option value="2">+2 pips</option>
+                <option value="3">+3 pips</option>
+                <option value="5">+5 pips</option>
+                <option value="10">+10 pips</option>
+              </select>
+            </div>
+          </div>
+          <input id="slInput" type="text" inputmode="decimal" value="105.290" oninput="recalculate()" onchange="recalculate()" class="w-full h-12 rounded-xl bg-slate-950 border border-rose-500/40 px-3 text-base font-bold text-white tabular-nums focus:outline-none focus:border-rose-400" />
+        </div>
+      </div>
+
+      <!-- Explicit Calculate Button -->
+      <div class="pt-2">
+        <button type="button" onclick="forceCalculateAndScroll()" class="w-full h-12 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-bold text-sm shadow-lg shadow-sky-500/20 active:scale-[0.99] transition">
+          推奨エントリーロットを計算・更新
+        </button>
+      </div>
+    </section>
+
+    <!-- PRIMARY RESULT CARD (Placed at the Bottom Below Calculate Button) -->
+    <section id="resultCardSection" class="rounded-2xl bg-gradient-to-b from-slate-850 to-slate-900 border border-slate-700/80 p-4 shadow-xl">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">推奨エントリーロット</span>
+          <span id="directionBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            買い LONG
+          </span>
+        </div>
+        <button type="button" onclick="copyLotSize()" class="flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300 bg-sky-500/10 border border-sky-500/30 px-2.5 py-1.5 rounded-lg active:scale-95 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          ロットコピー
+        </button>
+      </div>
+
+      <div class="flex items-baseline justify-between gap-2 my-1">
+        <div class="flex items-baseline gap-2">
+          <span id="resultLot" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white tabular-nums">0.00</span>
+          <span id="resultLotUnitLabel" class="text-base font-bold text-slate-400">Lot <span class="text-xs font-normal">(0通貨)</span></span>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">許容損失額 (<span id="displayRiskPct">1.50</span>%)</div>
+          <div id="resultAllowableLoss" class="text-lg font-bold text-amber-400 tabular-nums">¥15,000</div>
+        </div>
+      </div>
+
+      <!-- Key Metrics Grid -->
+      <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800">
+        <div class="bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[11px] text-slate-400">損切り幅 (SL)</div>
+          <div id="resultSlPips" class="text-base font-bold text-rose-400 tabular-nums mt-0.5">0.0 pips</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[11px] text-slate-400">1pip価値 (1Lot)</div>
+          <div id="resultPipValue" class="text-base font-bold text-slate-200 tabular-nums mt-0.5">¥1,000</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[11px] text-slate-400">Fib 0%到達時RR</div>
+          <div id="resultRR" class="text-base font-bold text-sky-400 tabular-nums mt-0.5">1 : --</div>
+        </div>
+      </div>
+
+      <!-- Consistency Warning Box -->
+      <div id="slWarningBox" class="hidden mt-3 rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 0. ROBUST NUMERIC PARSER (HANDLES FULL-WIDTH DIGITS, COMMAS, SPACES)
+    // =========================================================================
+    function parseNumericInput(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return NaN;
+      const raw = String(el.value || '')
+        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[．。]/g, '.')
+        .replace(/[，,、\s]/g, '');
+      if (raw === '' || raw === '.' || raw === '-') return NaN;
+      return parseFloat(raw);
+    }
+
+    function forceCalculateAndScroll() {
+      recalculate();
+      const resultEl = document.getElementById('resultCardSection');
+      if (resultEl) {
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      const lotVal = document.getElementById('resultLot').textContent;
+      if (lotVal === '0.00') {
+        showToast('エントリー価格と損切り価格(SL)に異なる数値を入力してください', 'error');
+      } else {
+        showToast(`推奨ロットを更新しました：${lotVal} Lot`, 'success');
+      }
+    }
+
+    // =========================================================================
+    // 1. STATE & CURRENCY PAIR DEFINITIONS (10 PAIRS)
+    // =========================================================================
+    const PAIR_CONFIG = {
+      'AUD/JPY': { quote: 'JPY', pipSize: 0.01, decimals: 3, defaultConv: 1, sampleFib0: 107.167, sampleFib100: 105.290, sampleEntry: 106.000 },
+      'USD/JPY': { quote: 'JPY', pipSize: 0.01, decimals: 3, defaultConv: 1, sampleFib0: 152.500, sampleFib100: 150.000, sampleEntry: 151.000 },
+      'EUR/JPY': { quote: 'JPY', pipSize: 0.01, decimals: 3, defaultConv: 1, sampleFib0: 164.000, sampleFib100: 161.500, sampleEntry: 162.500 },
+      'GBP/JPY': { quote: 'JPY', pipSize: 0.01, decimals: 3, defaultConv: 1, sampleFib0: 193.000, sampleFib100: 190.000, sampleEntry: 191.200 },
+      'EUR/USD': { quote: 'USD', pipSize: 0.0001, decimals: 5, defaultConv: 150.00, convLabel: 'USD/JPY レート', sampleFib0: 1.09500, sampleFib100: 1.08000, sampleEntry: 1.08600 },
+      'GBP/USD': { quote: 'USD', pipSize: 0.0001, decimals: 5, defaultConv: 150.00, convLabel: 'USD/JPY レート', sampleFib0: 1.28500, sampleFib100: 1.26500, sampleEntry: 1.27300 },
+      'AUD/USD': { quote: 'USD', pipSize: 0.0001, decimals: 5, defaultConv: 150.00, convLabel: 'USD/JPY レート', sampleFib0: 0.67500, sampleFib100: 0.66000, sampleEntry: 0.66600 },
+      'EUR/GBP': { quote: 'GBP', pipSize: 0.0001, decimals: 5, defaultConv: 190.00, convLabel: 'GBP/JPY レート', sampleFib0: 0.86000, sampleFib100: 0.85000, sampleEntry: 0.85400 },
+      'EUR/AUD': { quote: 'AUD', pipSize: 0.0001, decimals: 5, defaultConv: 105.00, convLabel: 'AUD/JPY レート', sampleFib0: 1.65000, sampleFib100: 1.62500, sampleEntry: 1.63500 },
+      'GBP/AUD': { quote: 'AUD', pipSize: 0.0001, decimals: 5, defaultConv: 105.00, convLabel: 'AUD/JPY レート', sampleFib0: 1.94000, sampleFib100: 1.91000, sampleEntry: 1.92200 },
+    };
+
+    let lotUnitSize = 10000;
+    let currentBase64Image = null;
+    let ocrAbortController = null;
+    let ocrTimeoutId = null;
+
+    // =========================================================================
+    // 2. LOT UNIT, PAIR & RISK CONTROLS
+    // =========================================================================
+    function setLotUnit(unit) {
+      lotUnitSize = unit;
+      const btn100k = document.getElementById('btnUnit100k');
+      const btn10k = document.getElementById('btnUnit10k');
+      if (unit === 100000) {
+        btn100k.className = 'px-2.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-bold transition';
+        btn10k.className = 'px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition';
+      } else {
+        btn10k.className = 'px-2.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-bold transition';
+        btn100k.className = 'px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition';
+      }
+      recalculate();
+    }
+
+    function onPairChange(shouldRecalc = true) {
+      const pair = document.getElementById('pairSelect').value;
+      const cfg = PAIR_CONFIG[pair];
+      const convBox = document.getElementById('conversionRateBox');
+      const convLabel = document.getElementById('conversionRateLabel');
+      const convInput = document.getElementById('conversionRateInput');
+
+      if (cfg.quote === 'JPY') {
+        convBox.classList.add('hidden');
+      } else {
+        convBox.classList.remove('hidden');
+        convLabel.textContent = `決済通貨の円換算レート (${cfg.convLabel})`;
+        convInput.value = cfg.defaultConv.toFixed(2);
+      }
+
+      if (shouldRecalc) {
+        const currentFib100 = parseNumericInput('fib100Input');
+        const isJpyPair = cfg.quote === 'JPY';
+        const looksLikeJpyPrice = !isNaN(currentFib100) && currentFib100 > 20;
+
+        if (!isNaN(currentFib100) && (isJpyPair !== looksLikeJpyPrice)) {
+          document.getElementById('fib0Input').value = cfg.sampleFib0.toFixed(cfg.decimals);
+          document.getElementById('fib100Input').value = cfg.sampleFib100.toFixed(cfg.decimals);
+          document.getElementById('entryInput').value = cfg.sampleEntry.toFixed(cfg.decimals);
+          document.getElementById('closeTag').textContent = 'ペア切替リセット';
+        }
+        updateFibLevels();
+        applySlWithBuffer();
+        recalculate();
+      }
+    }
+
+    function setBalance(amount) {
+      document.getElementById('balanceInput').value = amount;
+      recalculate();
+    }
+
+    function setRisk(pct) {
+      document.getElementById('riskInput').value = pct;
+      document.getElementById('riskSlider').value = Math.min(Math.max(pct, 0.5), 3.0);
+      highlightRiskPreset(pct);
+      recalculate();
+    }
+
+    function syncRiskFromInput() {
+      const val = parseNumericInput('riskInput') || 0;
+      document.getElementById('riskSlider').value = Math.min(Math.max(val, 0.5), 3.0);
+      highlightRiskPreset(val);
+      recalculate();
+    }
+
+    function syncRiskFromSlider() {
+      const val = parseFloat(document.getElementById('riskSlider').value) || 1.5;
+      document.getElementById('riskInput').value = val;
+      highlightRiskPreset(val);
+      recalculate();
+    }
+
+    function highlightRiskPreset(pct) {
+      document.querySelectorAll('.risk-preset-btn').forEach(btn => {
+        const btnVal = parseFloat(btn.getAttribute('data-risk'));
+        if (Math.abs(btnVal - pct) < 0.001) {
+          btn.className = 'risk-preset-btn h-10 rounded-xl bg-sky-500/20 text-sky-300 text-xs font-bold border border-sky-500 transition';
+        } else {
+          btn.className = 'risk-preset-btn h-10 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 hover:border-sky-500/50 transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. FIBONACCI & PRICE CALCULATIONS
+    // =========================================================================
+    function onFibChanged() {
+      updateFibLevels();
+      applySlWithBuffer();
+      recalculate();
+    }
+
+    function updateFibLevels() {
+      const pair = document.getElementById('pairSelect').value;
+      const cfg = PAIR_CONFIG[pair];
+      const fib0 = parseNumericInput('fib0Input');
+      const fib100 = parseNumericInput('fib100Input');
+      const dirLabel = document.getElementById('waveDirectionLabel');
+
+      if (isNaN(fib0) || isNaN(fib100)) {
+        document.getElementById('fib382Val').textContent = '--';
+        document.getElementById('fib500Val').textContent = '--';
+        document.getElementById('fib618Val').textContent = '--';
+        return;
+      }
+
+      const diff = fib0 - fib100;
+      dirLabel.textContent = diff >= 0 ? '上昇親波 (買い目線)' : '下降親波 (売り目線)';
+      dirLabel.className = diff >= 0 ? 'font-semibold text-emerald-400' : 'font-semibold text-rose-400';
+
+      const p382 = fib0 - diff * 0.382;
+      const p500 = fib0 - diff * 0.500;
+      const p618 = fib0 - diff * 0.618;
+
+      document.getElementById('fib382Val').textContent = p382.toFixed(cfg.decimals);
+      document.getElementById('fib500Val').textContent = p500.toFixed(cfg.decimals);
+      document.getElementById('fib618Val').textContent = p618.toFixed(cfg.decimals);
+    }
+
+    function applyFibEntry(ratio) {
+      const pair = document.getElementById('pairSelect').value;
+      const cfg = PAIR_CONFIG[pair];
+      const fib0 = parseNumericInput('fib0Input');
+      const fib100 = parseNumericInput('fib100Input');
+      if (isNaN(fib0) || isNaN(fib100)) {
+        showToast('先に Fib 0% と Fib 100% を入力してください', 'error');
+        return;
+      }
+      const targetPrice = fib0 - (fib0 - fib100) * ratio;
+      document.getElementById('entryInput').value = targetPrice.toFixed(cfg.decimals);
+      document.getElementById('closeTag').textContent = `Fib ${(ratio * 100).toFixed(1)}% 反映`;
+      recalculate();
+    }
+
+    function onManualEntryInput() {
+      document.getElementById('closeTag').textContent = '手入力';
+      recalculate();
+    }
+
+    function applySlWithBuffer() {
+      const pair = document.getElementById('pairSelect').value;
+      const cfg = PAIR_CONFIG[pair];
+      const fib0 = parseNumericInput('fib0Input');
+      const fib100 = parseNumericInput('fib100Input');
+      const entry = parseNumericInput('entryInput');
+      const bufferPips = parseFloat(document.getElementById('slBufferSelect').value) || 0;
+
+      if (isNaN(fib100)) return;
+
+      let isLongWave = true;
+      if (!isNaN(fib0) && Math.abs(fib0 - fib100) > 1e-9) {
+        isLongWave = fib0 > fib100;
+      } else if (!isNaN(entry) && Math.abs(entry - fib100) > 1e-9) {
+        isLongWave = entry > fib100;
+      }
+
+      const bufferPrice = bufferPips * cfg.pipSize;
+      const slPrice = isLongWave ? (fib100 - bufferPrice) : (fib100 + bufferPrice);
+
+      document.getElementById('slInput').value = slPrice.toFixed(cfg.decimals);
+      recalculate();
+    }
+
+    function resetPrices() {
+      document.getElementById('fib0Input').value = '';
+      document.getElementById('fib100Input').value = '';
+      document.getElementById('entryInput').value = '';
+      document.getElementById('slInput').value = '';
+      document.getElementById('closeTag').textContent = '手入力';
+      updateFibLevels();
+      recalculate();
+    }
+
+    // =========================================================================
+    // 4. CORE LOT SIZE CALCULATION ENGINE
+    // =========================================================================
+    function recalculate() {
+      const pair = document.getElementById('pairSelect').value;
+      const cfg = PAIR_CONFIG[pair];
+
+      const balance = parseNumericInput('balanceInput') || 0;
+      const riskPct = parseNumericInput('riskInput') || 0;
+      const entry = parseNumericInput('entryInput');
+      const sl = parseNumericInput('slInput');
+      const fib0 = parseNumericInput('fib0Input');
+      const fib100 = parseNumericInput('fib100Input');
+
+      const allowableLoss = balance * (riskPct / 100);
+      document.getElementById('displayRiskPct').textContent = riskPct.toFixed(2);
+      document.getElementById('resultAllowableLoss').textContent = `¥${Math.round(allowableLoss).toLocaleString()}`;
+
+      let jpyPerPipPerUnit = cfg.pipSize;
+      if (cfg.quote !== 'JPY') {
+        const convRate = parseNumericInput('conversionRateInput') || cfg.defaultConv;
+        jpyPerPipPerUnit = cfg.pipSize * convRate;
+      }
+      const pipValuePerLot = jpyPerPipPerUnit * lotUnitSize;
+      document.getElementById('resultPipValue').textContent = `¥${Math.round(pipValuePerLot).toLocaleString()}`;
+
+      const warningBox = document.getElementById('slWarningBox');
+      warningBox.classList.add('hidden');
+
+      if (isNaN(entry) || isNaN(sl) || Math.abs(entry - sl) < 1e-9) {
+        document.getElementById('resultLot').textContent = '0.00';
+        document.getElementById('resultLotUnitLabel').innerHTML = `Lot <span class="text-xs font-normal">(0通貨)</span>`;
+        document.getElementById('resultSlPips').textContent = '0.0 pips';
+        document.getElementById('resultRR').textContent = '1 : --';
+        return;
+      }
+
+      const isLong = entry > sl;
+      const dirBadge = document.getElementById('directionBadge');
+      if (isLong) {
+        dirBadge.textContent = '買い LONG';
+        dirBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        dirBadge.textContent = '売り SHORT';
+        dirBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      }
+
+      if (!isNaN(fib0) && !isNaN(fib100) && Math.abs(fib0 - fib100) > 1e-9) {
+        const waveIsLong = fib0 > fib100;
+        if (waveIsLong !== isLong) {
+          warningBox.textContent = `注意：親波は${waveIsLong ? '上昇波（買い）' : '下降波（売り）'}ですが、エントリー価格とSLの位置関係が逆方向になっています。`;
+          warningBox.classList.remove('hidden');
+        }
+      }
+
+      const slDistancePrice = Math.abs(entry - sl);
+      const slPips = slDistancePrice / cfg.pipSize;
+      document.getElementById('resultSlPips').textContent = `${slPips.toFixed(1)} pips`;
+
+      const rawUnits = allowableLoss / (slPips * jpyPerPipPerUnit);
+      const exactLots = rawUnits / lotUnitSize;
+      const safeLots = Math.floor(exactLots * 100) / 100;
+      const totalUnits = Math.round(safeLots * lotUnitSize);
+
+      document.getElementById('resultLot').textContent = safeLots.toFixed(2);
+      document.getElementById('resultLotUnitLabel').innerHTML = `Lot <span class="text-xs font-normal">(${totalUnits.toLocaleString()}通貨)</span>`;
+
+      if (!isNaN(fib0)) {
+        const tpDistancePrice = isLong ? (fib0 - entry) : (entry - fib0);
+        if (tpDistancePrice > 0 && slDistancePrice > 0) {
+          const rr = tpDistancePrice / slDistancePrice;
+          document.getElementById('resultRR').textContent = `1 : ${rr.toFixed(2)}`;
+        } else {
+          document.getElementById('resultRR').textContent = '1 : 0.00';
+        }
+      } else {
+        document.getElementById('resultRR').textContent = '1 : --';
+      }
+    }
+
+    // =========================================================================
+    // 5. NON-BLOCKING IMAGE RESIZE + AI EXTRACTION
+    // =========================================================================
+    function handleChartImageSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      cancelOcrProcess();
+
+      const statusContainer = document.getElementById('imageStatusContainer');
+      const statusText = document.getElementById('ocrStatusText');
+      const spinner = document.getElementById('ocrSpinner');
+      const cancelBtn = document.getElementById('btnCancelOcr');
+
+      statusContainer.classList.remove('hidden');
+      spinner.classList.remove('hidden');
+      cancelBtn.classList.remove('hidden');
+      statusText.className = 'font-medium text-sky-300';
+      statusText.textContent = '画像をスマホ最適サイズに圧縮中...';
+
+      resizeImageLightweight(file, 1024, 0.82)
+        .then(resizedDataUrl => {
+          currentBase64Image = resizedDataUrl;
+          document.getElementById('chartPreviewImg').src = resizedDataUrl;
+          extractValuesFromChartImage(resizedDataUrl);
+        })
+        .catch(err => {
+          console.error(err);
+          setOcrFinishedState('画像の読み込みに失敗しました。別の画像を選ぶかテキスト貼り付けをお試しください。', true);
+        });
+
+      event.target.value = '';
+    }
+
+    function resizeImageLightweight(file, maxDimension, quality) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            URL.revokeObjectURL(objectUrl);
+            resolve(dataUrl);
+          } catch (e) {
+            URL.revokeObjectURL(objectUrl);
+            reject(e);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Image decode error'));
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    async function extractValuesFromChartImage(dataUrl) {
+      const statusText = document.getElementById('ocrStatusText');
+      const spinner = document.getElementById('ocrSpinner');
+      const cancelBtn = document.getElementById('btnCancelOcr');
+
+      spinner.classList.remove('hidden');
+      cancelBtn.classList.remove('hidden');
+      statusText.className = 'font-medium text-sky-300';
+      statusText.textContent = 'AIがチャート数値 (Fib 0% / 100%) を解析中...';
+
+      ocrAbortController = new AbortController();
+      ocrTimeoutId = setTimeout(() => {
+        if (ocrAbortController) {
+          ocrAbortController.abort();
+        }
+      }, 15000);
+
+      try {
+        const base64Data = dataUrl.split(',')[1];
+        const apiKey = "";
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+        const promptText = `このFXチャート画像から以下の数値を読み取り、必ず純粋なJSONのみを返してください。
+読み取れない項目は null にしてください。
+- pair: 通貨ペア (例: "AUD/JPY", "USD/JPY", "EUR/JPY", "GBP/JPY", "EUR/USD", "GBP/USD", "AUD/USD", "EUR/GBP", "EUR/AUD", "GBP/AUD" のいずれか)
+- fib0: Fib 0% の価格数値
+- fib100: Fib 100% の価格数値
+- close: 現在価格(Close)の数値
+
+出力形式:
+{"pair": "AUD/JPY", "fib0": 107.167, "fib100": 105.290, "close": 105.712}`;
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ocrAbortController.signal,
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+              ]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+
+        clearTimeout(ocrTimeoutId);
+
+        if (!response.ok) {
+          throw new Error(`API status ${response.status}`);
+        }
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleanedJson = rawText.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(cleanedJson);
+
+        applyExtractedData(parsed, '画像から数値を読み取りました（エントリー価格は手入力してください）');
+        setOcrFinishedState('読み取り完了！エントリー価格を手入力してください。', false);
+
+      } catch (err) {
+        clearTimeout(ocrTimeoutId);
+        if (err.name === 'AbortError') {
+          setOcrFinishedState('読み取りを中止またはタイムアウトしました。下の入力欄から直接入力できます。', true);
+        } else {
+          console.warn('Vision extraction fallback:', err);
+          setOcrFinishedState('プレビュー環境では外部AI通信が制限されています。下の入力欄へ直接入力するか「テキスト貼り付け」をご利用ください。', true);
+        }
+      }
+    }
+
+    function retryAiExtract() {
+      if (currentBase64Image) {
+        extractValuesFromChartImage(currentBase64Image);
+      }
+    }
+
+    function cancelOcrProcess() {
+      if (ocrTimeoutId) clearTimeout(ocrTimeoutId);
+      if (ocrAbortController) {
+        ocrAbortController.abort();
+        ocrAbortController = null;
+      }
+    }
+
+    function clearChartImage() {
+      cancelOcrProcess();
+      currentBase64Image = null;
+      document.getElementById('chartPreviewImg').src = '';
+      document.getElementById('imageStatusContainer').classList.add('hidden');
+    }
+
+    function setOcrFinishedState(message, isWarning) {
+      const statusText = document.getElementById('ocrStatusText');
+      const spinner = document.getElementById('ocrSpinner');
+      const cancelBtn = document.getElementById('btnCancelOcr');
+
+      spinner.classList.add('hidden');
+      cancelBtn.classList.add('hidden');
+      statusText.textContent = message;
+      statusText.className = isWarning ? 'font-medium text-amber-300' : 'font-medium text-emerald-400';
+    }
+
+    // =========================================================================
+    // 6. QUICK TEXT PASTE PARSER
+    // =========================================================================
+    function togglePasteBox() {
+      const box = document.getElementById('quickPasteBox');
+      box.classList.toggle('hidden');
+    }
+
+    function fillSampleData() {
+      document.getElementById('pasteInputArea').value = 'AUDJPY Fib 0%: 107.167 / Fib 100%: 105.290 / Close: 105.712';
+    }
+
+    function parsePastedText() {
+      const text = document.getElementById('pasteInputArea').value.trim();
+      if (!text) {
+        showToast('テキストを入力または貼り付けてください', 'error');
+        return;
+      }
+
+      const normalized = text.toUpperCase().replace(/[^A-Z0-9.:%=\/\s-]/g, ' ');
+      let detectedPair = null;
+      for (const pairKey of Object.keys(PAIR_CONFIG)) {
+        const noSlash = pairKey.replace('/', '');
+        if (normalized.includes(pairKey) || normalized.includes(noSlash)) {
+          detectedPair = pairKey;
+          break;
+        }
+      }
+
+      const fib0Match = text.match(/(?:fib\s*0%?|0%|target|ターゲット|高値|安値0)[^0-9]*([0-9]+\.[0-9]+)/i);
+      const fib100Match = text.match(/(?:fib\s*100%?|100%|sl|起点|損切り)[^0-9]*([0-9]+\.[0-9]+)/i);
+      const closeMatch = text.match(/(?:close|現在値|現在価格|price|entry)[^0-9]*([0-9]+\.[0-9]+)/i);
+
+      let fib0Val = fib0Match ? parseFloat(fib0Match[1]) : null;
+      let fib100Val = fib100Match ? parseFloat(fib100Match[1]) : null;
+      let closeVal = closeMatch ? parseFloat(closeMatch[1]) : null;
+
+      if (fib0Val === null && fib100Val === null) {
+        const nums = text.match(/[0-9]+\.[0-9]+/g);
+        if (nums && nums.length >= 2) {
+          fib0Val = parseFloat(nums[0]);
+          fib100Val = parseFloat(nums[1]);
+          if (nums.length >= 3) closeVal = parseFloat(nums[2]);
+        }
+      }
+
+      if (fib0Val === null && fib100Val === null && closeVal === null && !detectedPair) {
+        showToast('数値を検出できませんでした。「Fib 0%: 107.167 / Fib 100%: 105.290」の形式で貼り付けてください', 'error');
+        return;
+      }
+
+      applyExtractedData(
+        { pair: detectedPair, fib0: fib0Val, fib100: fib100Val, close: closeVal },
+        'テキストから数値を抽出しました（エントリー価格は手入力してください）'
+      );
+      document.getElementById('quickPasteBox').classList.add('hidden');
+    }
+
+    function applyExtractedData(data, toastMsg) {
+      if (data.pair && PAIR_CONFIG[data.pair]) {
+        document.getElementById('pairSelect').value = data.pair;
+        onPairChange(false);
+      }
+
+      const pair = document.getElementById('pairSelect').value;
+      const cfg = PAIR_CONFIG[pair];
+
+      if (typeof data.fib0 === 'number' && !isNaN(data.fib0)) {
+        document.getElementById('fib0Input').value = data.fib0.toFixed(cfg.decimals);
+      }
+      if (typeof data.fib100 === 'number' && !isNaN(data.fib100)) {
+        document.getElementById('fib100Input').value = data.fib100.toFixed(cfg.decimals);
+      }
+      if (typeof data.close === 'number' && !isNaN(data.close)) {
+        document.getElementById('closeTag').textContent = `参考Close: ${data.close.toFixed(cfg.decimals)}`;
+      }
+
+      updateFibLevels();
+      applySlWithBuffer();
+      recalculate();
+      if (toastMsg) showToast(toastMsg, 'success');
+    }
+
+    // =========================================================================
+    // 7. CLIPBOARD & TOAST HELPERS
+    // =========================================================================
+    function copyLotSize() {
+      const lotText = document.getElementById('resultLot').textContent;
+      const tempInput = document.createElement('textarea');
+      tempInput.value = lotText;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(`推奨ロット「${lotText}」をコピーしました`, 'success');
+      } catch (e) {
+        showToast('コピーに失敗しました', 'error');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      text.textContent = msg;
+
+      if (type === 'error') {
+        banner.className = 'rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2 bg-rose-950/90 border-rose-500/50 text-rose-200';
+      } else {
+        banner.className = 'rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2 bg-emerald-950/90 border-emerald-500/50 text-emerald-200';
+      }
+
+      banner.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 4500);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    function toggleHomeGuideModal(show) {
+      const modal = document.getElementById('homeGuideModal');
+      if (!modal) return;
+      if (show) {
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function generateAppIcons() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#0ea5e9');
+        grad.addColorStop(1, '#4f46e5');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('FX', 90, 72);
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('LOT', 90, 124);
+
+        const iconUrl = canvas.toDataURL('image/png');
+        const touchIcon = document.getElementById('appTouchIcon');
+        const favIcon = document.getElementById('appFavicon');
+        if (touchIcon) touchIcon.href = iconUrl;
+        if (favIcon) favIcon.href = iconUrl;
+      } catch (e) {
+        console.warn('Icon generation skipped:', e);
+      }
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      generateAppIcons();
+      onPairChange(false);
+      updateFibLevels();
+      applySlWithBuffer();
+      recalculate();
+    });
+  </script>
+</body>
+</html>
