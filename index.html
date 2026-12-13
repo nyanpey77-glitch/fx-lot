@@ -12,6 +12,8 @@
   <link id="appFavicon" rel="icon" type="image/png" />
   <title>FXロット自動逆算ツール | 親波フィボナッチ対応</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- ブラウザ内完結OCRライブラリ（APIキー不要・無料） -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -168,7 +170,7 @@
             </div>
             <div class="text-left">
               <p class="text-sm font-semibold text-white">チャート画像を選択して数値読み取り</p>
-              <p class="text-xs text-slate-400">スマホのスクショ / MT4・MT5チャート対応（軽量自動リサイズ）</p>
+              <p class="text-xs text-slate-400">メール添付チャート / MT4・MT5スクショ対応（ブラウザ内解析）</p>
             </div>
           </div>
         </label>
@@ -180,7 +182,7 @@
         <div id="ocrStatusBar" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span id="ocrSpinner" class="w-4 h-4 border-2 border-sky-400 border-t-transparent rounded-full animate-spin-fast"></span>
-            <span id="ocrStatusText" class="font-medium text-sky-300">画像を軽量化してAI解析中...</span>
+            <span id="ocrStatusText" class="font-medium text-sky-300">画像を解析中...</span>
           </div>
           <button type="button" id="btnCancelOcr" onclick="cancelOcrProcess()" class="text-xs font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded bg-rose-500/10 shrink-0">
             中止
@@ -467,9 +469,8 @@
     };
 
     let lotUnitSize = 10000;
-    let currentBase64Image = null;
-    let ocrAbortController = null;
-    let ocrTimeoutId = null;
+    let currentImageDataUrl = null;
+    let ocrCancelled = false;
 
     // =========================================================================
     // 2. LOT UNIT, PAIR & RISK CONTROLS
@@ -728,14 +729,13 @@
     }
 
     // =========================================================================
-    // 5. NON-BLOCKING IMAGE RESIZE + AI EXTRACTION
+    // 5. BROWSER-NATIVE OCR IMAGE EXTRACTION (NO EXTERNAL API KEY REQUIRED)
     // =========================================================================
     function handleChartImageSelect(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
-      cancelOcrProcess();
-
+      ocrCancelled = false;
       const statusContainer = document.getElementById('imageStatusContainer');
       const statusText = document.getElementById('ocrStatusText');
       const spinner = document.getElementById('ocrSpinner');
@@ -745,13 +745,14 @@
       spinner.classList.remove('hidden');
       cancelBtn.classList.remove('hidden');
       statusText.className = 'font-medium text-sky-300';
-      statusText.textContent = '画像をスマホ最適サイズに圧縮中...';
+      statusText.textContent = '画像を読み込んで文字認識の準備中...';
 
-      resizeImageLightweight(file, 1024, 0.82)
-        .then(resizedDataUrl => {
-          currentBase64Image = resizedDataUrl;
-          document.getElementById('chartPreviewImg').src = resizedDataUrl;
-          extractValuesFromChartImage(resizedDataUrl);
+      prepareImageForOcr(file, 1600)
+        .then(processedDataUrl => {
+          if (ocrCancelled) return;
+          currentImageDataUrl = processedDataUrl;
+          document.getElementById('chartPreviewImg').src = processedDataUrl;
+          runBrowserOcr(processedDataUrl);
         })
         .catch(err => {
           console.error(err);
@@ -761,7 +762,7 @@
       event.target.value = '';
     }
 
-    function resizeImageLightweight(file, maxDimension, quality) {
+    function prepareImageForOcr(file, maxDimension) {
       return new Promise((resolve, reject) => {
         const objectUrl = URL.createObjectURL(file);
         const img = new Image();
@@ -769,7 +770,12 @@
           try {
             let width = img.width;
             let height = img.height;
-            if (width > maxDimension || height > maxDimension) {
+            // 小さい画像は2倍に拡大してOCR認識精度を高める
+            if (width < 1100) {
+              const scale = Math.min(2.0, 1500 / width);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            } else if (width > maxDimension || height > maxDimension) {
               if (width > height) {
                 height = Math.round((height * maxDimension) / width);
                 width = maxDimension;
@@ -782,8 +788,10 @@
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
             ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const dataUrl = canvas.toDataURL('image/png');
             URL.revokeObjectURL(objectUrl);
             resolve(dataUrl);
           } catch (e) {
@@ -799,7 +807,7 @@
       });
     }
 
-    async function extractValuesFromChartImage(dataUrl) {
+    async function runBrowserOcr(dataUrl) {
       const statusText = document.getElementById('ocrStatusText');
       const spinner = document.getElementById('ocrSpinner');
       const cancelBtn = document.getElementById('btnCancelOcr');
@@ -807,90 +815,64 @@
       spinner.classList.remove('hidden');
       cancelBtn.classList.remove('hidden');
       statusText.className = 'font-medium text-sky-300';
-      statusText.textContent = 'AIがチャート数値 (Fib 0% / 100%) を解析中...';
+      statusText.textContent = 'チャート内の数値 (Fib 0% / 100%) を読み取り中...';
 
-      ocrAbortController = new AbortController();
-      ocrTimeoutId = setTimeout(() => {
-        if (ocrAbortController) {
-          ocrAbortController.abort();
-        }
-      }, 15000);
+      if (typeof Tesseract === 'undefined') {
+        setOcrFinishedState('OCRエンジンの読み込みに失敗しました。「テキスト貼り付け」をご利用ください。', true);
+        return;
+      }
 
       try {
-        const base64Data = dataUrl.split(',')[1];
-        const apiKey = "";
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
-        const promptText = `このFXチャート画像から以下の数値を読み取り、必ず純粋なJSONのみを返してください。
-読み取れない項目は null にしてください。
-- pair: 通貨ペア (例: "AUD/JPY", "USD/JPY", "EUR/JPY", "GBP/JPY", "EUR/USD", "GBP/USD", "AUD/USD", "EUR/GBP", "EUR/AUD", "GBP/AUD" のいずれか)
-- fib0: Fib 0% の価格数値
-- fib100: Fib 100% の価格数値
-- close: 現在価格(Close)の数値
-
-出力形式:
-{"pair": "AUD/JPY", "fib0": 107.167, "fib100": 105.290, "close": 105.712}`;
-
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: ocrAbortController.signal,
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: promptText },
-                { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
-              ]
-            }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
+        const worker = await Tesseract.createWorker('eng', 1, {
+          logger: m => {
+            if (!ocrCancelled && m.status === 'recognizing text') {
+              const pct = Math.round((m.progress || 0) * 100);
+              statusText.textContent = `チャート数値を読み取り中... (${pct}%)`;
             }
-          })
+          }
         });
 
-        clearTimeout(ocrTimeoutId);
-
-        if (!response.ok) {
-          throw new Error(`API status ${response.status}`);
+        if (ocrCancelled) {
+          await worker.terminate();
+          return;
         }
 
-        const result = await response.json();
-        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleanedJson = rawText.replace(/```json|```/g, '').trim();
-        const parsed = JSON.parse(cleanedJson);
+        const { data: { text } } = await worker.recognize(dataUrl);
+        await worker.terminate();
 
-        applyExtractedData(parsed, '画像から数値を読み取りました（エントリー価格は手入力してください）');
-        setOcrFinishedState('読み取り完了！エントリー価格を手入力してください。', false);
+        if (ocrCancelled) return;
 
+        const parsed = parseChartText(text);
+        if (parsed.fib0 === null && parsed.fib100 === null && !parsed.pair) {
+          setOcrFinishedState('数値を自動検出できませんでした。下の欄へ直接入力するか「テキスト貼り付け」をご利用ください。', true);
+          return;
+        }
+
+        applyExtractedData(parsed, 'チャート画像から数値を読み取りました！');
+        setOcrFinishedState('読み取り完了！必要に応じてエントリー価格を調整してください。', false);
       } catch (err) {
-        clearTimeout(ocrTimeoutId);
-        if (err.name === 'AbortError') {
-          setOcrFinishedState('読み取りを中止またはタイムアウトしました。下の入力欄から直接入力できます。', true);
-        } else {
-          console.warn('Vision extraction fallback:', err);
-          setOcrFinishedState('プレビュー環境では外部AI通信が制限されています。下の入力欄へ直接入力するか「テキスト貼り付け」をご利用ください。', true);
+        console.error('Browser OCR error:', err);
+        if (!ocrCancelled) {
+          setOcrFinishedState('画像の読み取りに失敗しました。「テキスト貼り付け」または直接入力をご利用ください。', true);
         }
       }
     }
 
     function retryAiExtract() {
-      if (currentBase64Image) {
-        extractValuesFromChartImage(currentBase64Image);
+      if (currentImageDataUrl) {
+        ocrCancelled = false;
+        runBrowserOcr(currentImageDataUrl);
       }
     }
 
     function cancelOcrProcess() {
-      if (ocrTimeoutId) clearTimeout(ocrTimeoutId);
-      if (ocrAbortController) {
-        ocrAbortController.abort();
-        ocrAbortController = null;
-      }
+      ocrCancelled = true;
+      setOcrFinishedState('読み取りを中止しました。下の入力欄から直接入力できます。', true);
     }
 
     function clearChartImage() {
-      cancelOcrProcess();
-      currentBase64Image = null;
+      ocrCancelled = true;
+      currentImageDataUrl = null;
       document.getElementById('chartPreviewImg').src = '';
       document.getElementById('imageStatusContainer').classList.add('hidden');
     }
@@ -907,8 +889,51 @@
     }
 
     // =========================================================================
-    // 6. QUICK TEXT PASTE PARSER
+    // 6. COMMON TEXT / OCR PARSER (SUPPORTS EMAIL & CHART IMAGE LABELS)
     // =========================================================================
+    function parseChartText(rawText) {
+      const text = String(rawText || '')
+        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[：]/g, ':')
+        .replace(/[％]/g, '%');
+
+      const normalized = text.toUpperCase().replace(/[^A-Z0-9.:%=\/\s-]/g, ' ');
+      let detectedPair = null;
+      for (const pairKey of Object.keys(PAIR_CONFIG)) {
+        const noSlash = pairKey.replace('/', '');
+        if (normalized.includes(pairKey) || normalized.includes(noSlash)) {
+          detectedPair = pairKey;
+          break;
+        }
+      }
+
+      // メール形式 (TP1 (0%): 1.07585 / SL (100%): 1.09004) と チャート形式 (Fib 0% : 1.07585 / Fib 100% : 1.09004) の両方に対応
+      const fib0Match = text.match(/(?:fib\s*0%?|tp1\s*\(?0%?\)?|0%)[^0-9\n]*([0-9]+\.[0-9]+)/i);
+      const fib100Match = text.match(/(?:fib\s*100%?|sl\s*\(?100%?\)?|100%)[^0-9\n]*([0-9]+\.[0-9]+)/i);
+      const closeMatch = text.match(/(?:close|現在値|現在価格)[^0-9\n]*([0-9]+\.[0-9]+)/i);
+      const entryMatch = text.match(/(?:entry\s*\(?50%?\)?|fib\s*50%?)[^0-9\n]*([0-9]+\.[0-9]+)/i);
+
+      let fib0Val = fib0Match ? parseFloat(fib0Match[1]) : null;
+      let fib100Val = fib100Match ? parseFloat(fib100Match[1]) : null;
+      let closeVal = closeMatch ? parseFloat(closeMatch[1]) : null;
+      let entryVal = entryMatch ? parseFloat(entryMatch[1]) : null;
+
+      // ラベル認識が一部崩れた場合でも、価格帯の数値群から Fib 0% (1番目) と Fib 100% (7番目) を補完
+      if (fib0Val === null || fib100Val === null) {
+        const nums = text.match(/[0-9]+\.[0-9]{3,5}/g);
+        if (nums && nums.length >= 7) {
+          if (fib0Val === null) fib0Val = parseFloat(nums[0]);
+          if (fib100Val === null) fib100Val = parseFloat(nums[6]);
+          if (closeVal === null && nums.length >= 8) closeVal = parseFloat(nums[7]);
+        } else if (nums && nums.length >= 2) {
+          if (fib0Val === null) fib0Val = parseFloat(nums[0]);
+          if (fib100Val === null) fib100Val = parseFloat(nums[1]);
+        }
+      }
+
+      return { pair: detectedPair, fib0: fib0Val, fib100: fib100Val, close: closeVal, entry: entryVal };
+    }
+
     function togglePasteBox() {
       const box = document.getElementById('quickPasteBox');
       box.classList.toggle('hidden');
@@ -925,41 +950,15 @@
         return;
       }
 
-      const normalized = text.toUpperCase().replace(/[^A-Z0-9.:%=\/\s-]/g, ' ');
-      let detectedPair = null;
-      for (const pairKey of Object.keys(PAIR_CONFIG)) {
-        const noSlash = pairKey.replace('/', '');
-        if (normalized.includes(pairKey) || normalized.includes(noSlash)) {
-          detectedPair = pairKey;
-          break;
-        }
-      }
-
-      const fib0Match = text.match(/(?:fib\s*0%?|0%|target|ターゲット|高値|安値0)[^0-9]*([0-9]+\.[0-9]+)/i);
-      const fib100Match = text.match(/(?:fib\s*100%?|100%|sl|起点|損切り)[^0-9]*([0-9]+\.[0-9]+)/i);
-      const closeMatch = text.match(/(?:close|現在値|現在価格|price|entry)[^0-9]*([0-9]+\.[0-9]+)/i);
-
-      let fib0Val = fib0Match ? parseFloat(fib0Match[1]) : null;
-      let fib100Val = fib100Match ? parseFloat(fib100Match[1]) : null;
-      let closeVal = closeMatch ? parseFloat(closeMatch[1]) : null;
-
-      if (fib0Val === null && fib100Val === null) {
-        const nums = text.match(/[0-9]+\.[0-9]+/g);
-        if (nums && nums.length >= 2) {
-          fib0Val = parseFloat(nums[0]);
-          fib100Val = parseFloat(nums[1]);
-          if (nums.length >= 3) closeVal = parseFloat(nums[2]);
-        }
-      }
-
-      if (fib0Val === null && fib100Val === null && closeVal === null && !detectedPair) {
+      const parsed = parseChartText(text);
+      if (parsed.fib0 === null && parsed.fib100 === null && parsed.close === null && !parsed.pair) {
         showToast('数値を検出できませんでした。「Fib 0%: 107.167 / Fib 100%: 105.290」の形式で貼り付けてください', 'error');
         return;
       }
 
       applyExtractedData(
-        { pair: detectedPair, fib0: fib0Val, fib100: fib100Val, close: closeVal },
-        'テキストから数値を抽出しました（エントリー価格は手入力してください）'
+        parsed,
+        'テキストから数値を抽出しました（必要に応じてエントリー価格を調整してください）'
       );
       document.getElementById('quickPasteBox').classList.add('hidden');
     }
@@ -979,7 +978,16 @@
       if (typeof data.fib100 === 'number' && !isNaN(data.fib100)) {
         document.getElementById('fib100Input').value = data.fib100.toFixed(cfg.decimals);
       }
-      if (typeof data.close === 'number' && !isNaN(data.close)) {
+      if (typeof data.entry === 'number' && !isNaN(data.entry)) {
+        document.getElementById('entryInput').value = data.entry.toFixed(cfg.decimals);
+        document.getElementById('closeTag').textContent = 'Fib 50% 反映';
+      } else if (typeof data.fib0 === 'number' && !isNaN(data.fib0) && typeof data.fib100 === 'number' && !isNaN(data.fib100)) {
+        const mid50 = data.fib0 - (data.fib0 - data.fib100) * 0.5;
+        document.getElementById('entryInput').value = mid50.toFixed(cfg.decimals);
+        document.getElementById('closeTag').textContent = typeof data.close === 'number' && !isNaN(data.close)
+          ? `Close:${data.close.toFixed(cfg.decimals)} / 50%仮入力`
+          : 'Fib 50% 仮入力';
+      } else if (typeof data.close === 'number' && !isNaN(data.close)) {
         document.getElementById('closeTag').textContent = `参考Close: ${data.close.toFixed(cfg.decimals)}`;
       }
 
