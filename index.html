@@ -7,7 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="FXロット計算" />
+  <meta name="application-name" content="FXロット計算" />
   <meta name="theme-color" content="#080d17" />
+  <link id="appManifestLink" rel="manifest" />
   <link id="appTouchIcon" rel="apple-touch-icon" />
   <link id="appFavicon" rel="icon" type="image/png" />
   <title>FXロット自動逆算ツール | 親波フィボナッチ対応</title>
@@ -119,21 +121,22 @@
         </h3>
         <button type="button" onclick="toggleHomeGuideModal(false)" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
       </div>
+      <div id="pwaInstallPromptBox" class="hidden rounded-xl bg-sky-500/15 border border-sky-500/40 p-3">
+        <button type="button" onclick="triggerNativePwaInstall()" class="w-full h-10 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">
+          今すぐこの端末にアプリをインストール
+        </button>
+      </div>
       <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
         <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
-          <div class="font-bold text-sky-400">1. URLで開く（GitHub Pages 等）</div>
-          <p>このHTMLファイルをGitHubリポジトリ（例：<code class="text-slate-200">fx-auto</code>）に置き、GitHub Pagesを有効にすると専用URLが発行されます。</p>
+          <div class="font-bold text-amber-400">1. Android（Chrome）の場合</div>
+          <p>右上の<strong>「︙（メニュー）」</strong> → <strong>「アプリをインストール」</strong> または <strong>「ホーム画面に追加」→「インストール」</strong> をタップします。（※「インストール」が出ない場合は一度ページを再読み込みしてください）</p>
         </div>
         <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
           <div class="font-bold text-emerald-400">2. iPhone（Safari）の場合</div>
           <p>Safariでページを開き、画面下の<strong>「共有ボタン（□に↑）」</strong> → <strong>「ホーム画面に追加」</strong>をタップするとアプリアイコンが作成されます。</p>
         </div>
-        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
-          <div class="font-bold text-amber-400">3. Android（Chrome）の場合</div>
-          <p>Chromeでページを開き、右上の<strong>「︙（メニュー）」</strong> → <strong>「ホーム画面に追加」</strong>（または「アプリをインストール」）をタップします。</p>
-        </div>
       </div>
-      <button type="button" onclick="toggleHomeGuideModal(false)" class="w-full h-11 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition">
+      <button type="button" onclick="toggleHomeGuideModal(false)" class="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">
         閉じる
       </button>
     </div>
@@ -471,6 +474,7 @@
     let lotUnitSize = 10000;
     let currentImageDataUrl = null;
     let ocrCancelled = false;
+    let deferredInstallPrompt = null;
 
     // =========================================================================
     // 2. LOT UNIT, PAIR & RISK CONTROLS
@@ -770,7 +774,6 @@
           try {
             let width = img.width;
             let height = img.height;
-            // 小さい画像は2倍に拡大してOCR認識精度を高める
             if (width < 1100) {
               const scale = Math.min(2.0, 1500 / width);
               width = Math.round(width * scale);
@@ -907,7 +910,6 @@
         }
       }
 
-      // メール形式 (TP1 (0%): 1.07585 / SL (100%): 1.09004) と チャート形式 (Fib 0% : 1.07585 / Fib 100% : 1.09004) の両方に対応
       const fib0Match = text.match(/(?:fib\s*0%?|tp1\s*\(?0%?\)?|0%)[^0-9\n]*([0-9]+\.[0-9]+)/i);
       const fib100Match = text.match(/(?:fib\s*100%?|sl\s*\(?100%?\)?|100%)[^0-9\n]*([0-9]+\.[0-9]+)/i);
       const closeMatch = text.match(/(?:close|現在値|現在価格)[^0-9\n]*([0-9]+\.[0-9]+)/i);
@@ -918,7 +920,6 @@
       let closeVal = closeMatch ? parseFloat(closeMatch[1]) : null;
       let entryVal = entryMatch ? parseFloat(entryMatch[1]) : null;
 
-      // ラベル認識が一部崩れた場合でも、価格帯の数値群から Fib 0% (1番目) と Fib 100% (7番目) を補完
       if (fib0Val === null || fib100Val === null) {
         const nums = text.match(/[0-9]+\.[0-9]{3,5}/g);
         if (nums && nums.length >= 7) {
@@ -998,7 +999,7 @@
     }
 
     // =========================================================================
-    // 7. CLIPBOARD & TOAST HELPERS
+    // 7. CLIPBOARD, TOAST & PWA APP INSTALL SUPPORT
     // =========================================================================
     function copyLotSize() {
       const lotText = document.getElementById('resultLot').textContent;
@@ -1046,39 +1047,97 @@
       }
     }
 
-    function generateAppIcons() {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 180;
-        canvas.height = 180;
-        const ctx = canvas.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 180, 180);
-        grad.addColorStop(0, '#0ea5e9');
-        grad.addColorStop(1, '#4f46e5');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 180, 180);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 54px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('FX', 90, 72);
-        ctx.font = 'bold 28px sans-serif';
-        ctx.fillText('LOT', 90, 124);
-
-        const iconUrl = canvas.toDataURL('image/png');
-        const touchIcon = document.getElementById('appTouchIcon');
-        const favIcon = document.getElementById('appFavicon');
-        if (touchIcon) touchIcon.href = iconUrl;
-        if (favIcon) favIcon.href = iconUrl;
-      } catch (e) {
-        console.warn('Icon generation skipped:', e);
+    function triggerNativePwaInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(() => {
+          deferredInstallPrompt = null;
+          document.getElementById('pwaInstallPromptBox').classList.add('hidden');
+          toggleHomeGuideModal(false);
+        });
       }
     }
 
+    function setupPwaSupport() {
+      try {
+        const makeIcon = (size) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const grad = ctx.createLinearGradient(0, 0, size, size);
+          grad.addColorStop(0, '#0ea5e9');
+          grad.addColorStop(1, '#4f46e5');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, size, size);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `bold ${Math.round(size * 0.30)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('FX', size * 0.5, size * 0.40);
+          ctx.font = `bold ${Math.round(size * 0.16)}px sans-serif`;
+          ctx.fillText('LOT', size * 0.5, size * 0.69);
+          return canvas.toDataURL('image/png');
+        };
+
+        const icon180 = makeIcon(180);
+        const icon192 = makeIcon(192);
+        const icon512 = makeIcon(512);
+
+        const touchIcon = document.getElementById('appTouchIcon');
+        const favIcon = document.getElementById('appFavicon');
+        if (touchIcon) touchIcon.href = icon180;
+        if (favIcon) favIcon.href = icon192;
+
+        // Web App Manifest を動的生成して Chrome の「アプリをインストール」を有効化
+        const pageUrl = window.location.href.split('#')[0];
+        const manifestObj = {
+          name: 'FXロット自動逆算ツール',
+          short_name: 'FXロット計算',
+          description: '親波フィボナッチ対応・FX推奨ロット自動逆算ツール',
+          start_url: pageUrl,
+          scope: pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1),
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#080d17',
+          theme_color: '#080d17',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('appManifestLink');
+        if (manifestLink) manifestLink.href = manifestUrl;
+
+        // Chrome の PWA インストール要件用 Service Worker を登録
+        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+          const swCode = `
+            self.addEventListener('install', (e) => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => {});
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (e) {
+        console.warn('PWA setup skipped:', e);
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const box = document.getElementById('pwaInstallPromptBox');
+      if (box) box.classList.remove('hidden');
+    });
+
     // Initialize on load
     window.addEventListener('DOMContentLoaded', () => {
-      generateAppIcons();
+      setupPwaSupport();
       onPairChange(false);
       updateFibLevels();
       applySlWithBuffer();
