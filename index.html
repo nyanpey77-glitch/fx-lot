@@ -9,16 +9,15 @@
   <meta name="apple-mobile-web-app-title" content="FXロット計算" />
   <meta name="application-name" content="FXロット計算" />
   <meta name="theme-color" content="#080d17" />
-  <link id="appManifestLink" rel="manifest" />
+  <link rel="manifest" href="./manifest.json" />
   <link id="appTouchIcon" rel="apple-touch-icon" />
   <link id="appFavicon" rel="icon" type="image/png" />
   <title>FXロット自動逆算ツール | 親波フィボナッチ対応</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- ブラウザ内完結OCRライブラリ（APIキー不要・無料） -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+  <script src="[https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js](https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js)"></script>
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
+  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap)" rel="stylesheet">
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -77,7 +76,6 @@
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 pb-12 selection:bg-sky-500 selection:text-white">
 
-  <!-- Top App Header -->
   <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
     <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
@@ -92,7 +90,6 @@
         </div>
       </div>
 
-      <!-- Lot Unit Switcher (10万通貨 vs 1万通貨) & Home Screen Guide -->
       <div class="flex items-center gap-1.5">
         <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-medium">
           <button type="button" id="btnUnit100k" onclick="setLotUnit(100000)" class="px-2 py-1.5 rounded-lg text-slate-400 hover:text-white transition">
@@ -111,13 +108,12 @@
     </div>
   </header>
 
-  <!-- Home Screen App Installation Guide Modal -->
   <div id="homeGuideModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
           <span class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs">📱</span>
-          スマホのホーム画面にアプリ化する方法
+          スマホの「共有」メニューに出す手順
         </h3>
         <button type="button" onclick="toggleHomeGuideModal(false)" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
       </div>
@@ -128,12 +124,12 @@
       </div>
       <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
         <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
-          <div class="font-bold text-amber-400">1. Android（Chrome）の場合</div>
-          <p>右上の<strong>「︙（メニュー）」</strong> → <strong>「アプリをインストール」</strong> または <strong>「ホーム画面に追加」→「インストール」</strong> をタップします。（※「インストール」が出ない場合は一度ページを再読み込みしてください）</p>
+          <div class="font-bold text-amber-400">1. Chromeで「アプリをインストール」を実行</div>
+          <p>右上の<strong>「︙（メニュー）」</strong> → <strong>「アプリをインストール」</strong>（または「ホーム画面に追加」→「インストール」）をタップして端末にインストールします。</p>
         </div>
         <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1">
-          <div class="font-bold text-emerald-400">2. iPhone（Safari）の場合</div>
-          <p>Safariでページを開き、画面下の<strong>「共有ボタン（□に↑）」</strong> → <strong>「ホーム画面に追加」</strong>をタップするとアプリアイコンが作成されます。</p>
+          <div class="font-bold text-emerald-400">2. Gmailやギャラリーの「共有」から送信</div>
+          <p>インストール後、Gmailの添付画像メニューの<strong>「共有」</strong>をタップすると一覧に<strong>「FXロット計算」</strong>が現れ、選ぶと自動で数値が読み取られます。</p>
         </div>
       </div>
       <button type="button" onclick="toggleHomeGuideModal(false)" class="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">
@@ -144,7 +140,6 @@
 
   <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
 
-    <!-- Toast / Notification Banner -->
     <div id="toastBanner" class="hidden rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2 transition-all">
       <span id="toastText"></span>
       <button type="button" onclick="hideToast()" class="text-xs opacity-75 hover:opacity-100 px-2 py-1 shrink-0">閉じる</button>
@@ -162,7 +157,6 @@
         </button>
       </div>
 
-      <!-- Non-Blocking Image Upload Dropzone -->
       <div class="relative">
         <label for="chartFileInput" class="flex flex-col items-center justify-center w-full min-h-[84px] px-4 py-3 rounded-xl border-2 border-dashed border-slate-700 hover:border-sky-500/70 bg-slate-950/60 cursor-pointer transition active:bg-slate-900">
           <div class="flex items-center gap-3">
@@ -173,14 +167,13 @@
             </div>
             <div class="text-left">
               <p class="text-sm font-semibold text-white">チャート画像を選択して数値読み取り</p>
-              <p class="text-xs text-slate-400">メール添付チャート / MT4・MT5スクショ対応（ブラウザ内解析）</p>
+              <p class="text-xs text-slate-400">Gmail「共有」からの直接送信 / スクショ選択対応</p>
             </div>
           </div>
         </label>
         <input id="chartFileInput" type="file" accept="image/*" class="hidden" onchange="handleChartImageSelect(event)" />
       </div>
 
-      <!-- Status & Image Preview Bar -->
       <div id="imageStatusContainer" class="hidden space-y-2.5 pt-1">
         <div id="ocrStatusBar" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
@@ -205,7 +198,6 @@
         </div>
       </div>
 
-      <!-- Quick Text Paste Collapsible Box -->
       <div id="quickPasteBox" class="hidden space-y-2 pt-2 border-t border-slate-800">
         <label class="block text-xs font-medium text-slate-300">
           インジケーター表示やメール通知のテキストを貼り付け（即座に数値反映）
@@ -261,7 +253,6 @@
         </div>
       </div>
 
-      <!-- Quote Currency to JPY Conversion Rate (Shown only for non-JPY pairs) -->
       <div id="conversionRateBox" class="hidden rounded-xl bg-slate-950/80 border border-amber-500/30 p-3 space-y-1.5">
         <div class="flex items-center justify-between">
           <label id="conversionRateLabel" for="conversionRateInput" class="text-xs font-semibold text-amber-300">
@@ -272,7 +263,6 @@
         <input id="conversionRateInput" type="text" inputmode="decimal" value="150.00" oninput="recalculate()" onchange="recalculate()" class="w-full h-11 rounded-lg bg-slate-900 border border-slate-700 px-3 text-base font-bold text-amber-200 tabular-nums focus:outline-none focus:border-amber-400" />
       </div>
 
-      <!-- Risk Percentage Selector -->
       <div class="pt-1">
         <div class="flex items-center justify-between mb-2">
           <label for="riskInput" class="text-xs font-medium text-slate-400">許容損失率 (%)</label>
@@ -305,7 +295,6 @@
         </button>
       </div>
 
-      <!-- Fib 0% & Fib 100% Inputs -->
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label for="fib0Input" class="block text-xs font-medium text-sky-400 mb-1">Fib 0% (親波ターゲット)</label>
@@ -317,7 +306,6 @@
         </div>
       </div>
 
-      <!-- Auto-Calculated Fib Retracement Quick-Fill Buttons -->
       <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5">
         <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
           <span>押し目・戻り目候補 (タップでエントリー価格に反映)</span>
@@ -339,7 +327,6 @@
         </div>
       </div>
 
-      <!-- Entry Price & Stop Loss Price -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
         <div>
           <div class="flex items-center justify-between mb-1">
@@ -367,7 +354,6 @@
         </div>
       </div>
 
-      <!-- Explicit Calculate Button -->
       <div class="pt-2">
         <button type="button" onclick="forceCalculateAndScroll()" class="w-full h-12 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-bold text-sm shadow-lg shadow-sky-500/20 active:scale-[0.99] transition">
           推奨エントリーロットを計算・更新
@@ -375,7 +361,7 @@
       </div>
     </section>
 
-    <!-- PRIMARY RESULT CARD (Placed at the Bottom Below Calculate Button) -->
+    <!-- PRIMARY RESULT CARD -->
     <section id="resultCardSection" class="rounded-2xl bg-gradient-to-b from-slate-850 to-slate-900 border border-slate-700/80 p-4 shadow-xl">
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2">
@@ -403,7 +389,6 @@
         </div>
       </div>
 
-      <!-- Key Metrics Grid -->
       <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800">
         <div class="bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80">
           <div class="text-[11px] text-slate-400">損切り幅 (SL)</div>
@@ -419,7 +404,6 @@
         </div>
       </div>
 
-      <!-- Consistency Warning Box -->
       <div id="slWarningBox" class="hidden mt-3 rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">
       </div>
     </section>
@@ -427,9 +411,6 @@
   </main>
 
   <script>
-    // =========================================================================
-    // 0. ROBUST NUMERIC PARSER (HANDLES FULL-WIDTH DIGITS, COMMAS, SPACES)
-    // =========================================================================
     function parseNumericInput(elementId) {
       const el = document.getElementById(elementId);
       if (!el) return NaN;
@@ -455,9 +436,6 @@
       }
     }
 
-    // =========================================================================
-    // 1. STATE & CURRENCY PAIR DEFINITIONS (10 PAIRS)
-    // =========================================================================
     const PAIR_CONFIG = {
       'AUD/JPY': { quote: 'JPY', pipSize: 0.01, decimals: 3, defaultConv: 1, sampleFib0: 107.167, sampleFib100: 105.290, sampleEntry: 106.000 },
       'USD/JPY': { quote: 'JPY', pipSize: 0.01, decimals: 3, defaultConv: 1, sampleFib0: 152.500, sampleFib100: 150.000, sampleEntry: 151.000 },
@@ -476,9 +454,6 @@
     let ocrCancelled = false;
     let deferredInstallPrompt = null;
 
-    // =========================================================================
-    // 2. LOT UNIT, PAIR & RISK CONTROLS
-    // =========================================================================
     function setLotUnit(unit) {
       lotUnitSize = unit;
       const btn100k = document.getElementById('btnUnit100k');
@@ -562,9 +537,6 @@
       });
     }
 
-    // =========================================================================
-    // 3. FIBONACCI & PRICE CALCULATIONS
-    // =========================================================================
     function onFibChanged() {
       updateFibLevels();
       applySlWithBuffer();
@@ -652,9 +624,6 @@
       recalculate();
     }
 
-    // =========================================================================
-    // 4. CORE LOT SIZE CALCULATION ENGINE
-    // =========================================================================
     function recalculate() {
       const pair = document.getElementById('pairSelect').value;
       const cfg = PAIR_CONFIG[pair];
@@ -732,9 +701,6 @@
       }
     }
 
-    // =========================================================================
-    // 5. BROWSER-NATIVE OCR IMAGE EXTRACTION (NO EXTERNAL API KEY REQUIRED)
-    // =========================================================================
     function handleChartImageSelect(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -891,9 +857,6 @@
       statusText.className = isWarning ? 'font-medium text-amber-300' : 'font-medium text-emerald-400';
     }
 
-    // =========================================================================
-    // 6. COMMON TEXT / OCR PARSER (SUPPORTS EMAIL & CHART IMAGE LABELS)
-    // =========================================================================
     function parseChartText(rawText) {
       const text = String(rawText || '')
         .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
@@ -998,9 +961,6 @@
       if (toastMsg) showToast(toastMsg, 'success');
     }
 
-    // =========================================================================
-    // 7. CLIPBOARD, TOAST & PWA APP INSTALL SUPPORT
-    // =========================================================================
     function copyLotSize() {
       const lotText = document.getElementById('resultLot').textContent;
       const tempInput = document.createElement('textarea');
@@ -1059,72 +1019,38 @@
     }
 
     function setupPwaSupport() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          checkSharedData();
+        }).catch(err => console.warn('SW register failed:', err));
+      }
+    }
+
+    async function checkSharedData() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('shared') !== '1') return;
+
       try {
-        const makeIcon = (size) => {
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          const grad = ctx.createLinearGradient(0, 0, size, size);
-          grad.addColorStop(0, '#0ea5e9');
-          grad.addColorStop(1, '#4f46e5');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, size, size);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `bold ${Math.round(size * 0.30)}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('FX', size * 0.5, size * 0.40);
-          ctx.font = `bold ${Math.round(size * 0.16)}px sans-serif`;
-          ctx.fillText('LOT', size * 0.5, size * 0.69);
-          return canvas.toDataURL('image/png');
-        };
-
-        const icon180 = makeIcon(180);
-        const icon192 = makeIcon(192);
-        const icon512 = makeIcon(512);
-
-        const touchIcon = document.getElementById('appTouchIcon');
-        const favIcon = document.getElementById('appFavicon');
-        if (touchIcon) touchIcon.href = icon180;
-        if (favIcon) favIcon.href = icon192;
-
-        // Web App Manifest を動的生成して Chrome の「アプリをインストール」を有効化
-        const pageUrl = window.location.href.split('#')[0];
-        const manifestObj = {
-          name: 'FXロット自動逆算ツール',
-          short_name: 'FXロット計算',
-          description: '親波フィボナッチ対応・FX推奨ロット自動逆算ツール',
-          start_url: pageUrl,
-          scope: pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1),
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#080d17',
-          theme_color: '#080d17',
-          icons: [
-            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.getElementById('appManifestLink');
-        if (manifestLink) manifestLink.href = manifestUrl;
-
-        // Chrome の PWA インストール要件用 Service Worker を登録
-        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
-          const swCode = `
-            self.addEventListener('install', (e) => self.skipWaiting());
-            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-            self.addEventListener('fetch', (e) => {});
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
+        const cache = await caches.open('fx-share-cache-v1');
+        const imgRes = await cache.match('/shared-chart-image');
+        if (imgRes) {
+          const blob = await imgRes.blob();
+          await cache.delete('/shared-chart-image');
+          const file = new File([blob], 'shared_chart.png', { type: blob.type || 'image/png' });
+          handleChartImageSelect({ target: { files: [file], value: '' } });
         }
+        const txtRes = await cache.match('/shared-chart-text');
+        if (txtRes) {
+          const text = await txtRes.text();
+          await cache.delete('/shared-chart-text');
+          if (text.trim()) {
+            document.getElementById('pasteInputArea').value = text;
+            parsePastedText();
+          }
+        }
+        window.history.replaceState({}, '', './index.html');
       } catch (e) {
-        console.warn('PWA setup skipped:', e);
+        console.error('Shared data read error:', e);
       }
     }
 
@@ -1135,7 +1061,6 @@
       if (box) box.classList.remove('hidden');
     });
 
-    // Initialize on load
     window.addEventListener('DOMContentLoaded', () => {
       setupPwaSupport();
       onPairChange(false);
